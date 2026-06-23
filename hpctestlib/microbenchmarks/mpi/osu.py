@@ -22,18 +22,49 @@ class OsuBuildTest(rfm.CompileOnlyRegressionTest):
     valid_prog_environs = ['*']
     build_system = 'Spack'
     local = True
-    build_type = parameter(['cpu', 'cuda'])
+    osu_file_name = f'osu-micro-benchmarks-{version}.tar.gz'
+    executable = f'curl -LJO http://mvapich.cse.ohio-state.edu/download/mvapich/{osu_file_name}'  # noqa: E501
 
-    spack_spec = variable(str)
+    @sanity_function
+    def validate_download(self):
+        return sn.assert_eq(self.job.exitcode, 0)
+
+
+class build_osu_benchmarks(rfm.CompileOnlyRegressionTest):
+    '''Fixture for building the OSU benchmarks'''
+    #: Build variant parameter.
+    #:
+    #: :type: :class:`str`
+    #: :values: ``'cpu', 'cuda', 'rocm', 'openacc'``
+    build_type = parameter(['cpu', 'cuda', 'rocm', 'openacc'])
+
+    build_system = 'Autotools'
+    build_prefix = variable(str)
+
+    #: The fixture object that retrieves the benchmarks
+    #:
+    #: :type: :class:`fetch_osu_benchmarks`
+    #: :scope: *session*
+    osu_benchmarks = fixture(fetch_osu_benchmarks, scope='session')
 
     @run_before('compile')
-    def setup_build(self):
-        mapping = {
-            'cpu': 'osu-micro-benchmarks ~cuda ~rocm ^openmpi',
-            'cuda': 'osu-micro-benchmarks +cuda cuda_arch=80 ^openmpi+cuda cuda_arch=80',
-        }
-        self.spack_spec = mapping[self.build_type]
-        self.build_system.specs = [self.spack_spec]
+    def prepare_build(self):
+        tarball = f'osu-micro-benchmarks-{self.osu_benchmarks.version}.tar.gz'
+        self.build_prefix = tarball[:-7]  # remove .tar.gz extension
+        fullpath = os.path.join(self.osu_benchmarks.stagedir, tarball)
+        self.prebuild_cmds += [
+            f'cp {fullpath} {self.stagedir}',
+            f'tar xzf {tarball}',
+            f'cd {self.build_prefix}',
+            f'export CUDA_HOME=$(spack location -i cuda/7zllz2)',
+            f'export LIBRARY_PATH=$CUDA_HOME/targets/x86_64-linux/lib/stubs:$LIBRARY_PATH',
+            f'export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH'
+        ]
+        self.build_system.cc = 'mpicc'
+        self.build_system.cxx = 'mpicxx'
+        self.build_system.config_opts = [f'--enable-{self.build_type}']
+        self.build_system.make_opts = ['-C', 'mpi']
+        self.build_system.max_concurrency = 8
 
     @sanity_function
     def validate_build(self):

@@ -8,12 +8,11 @@ Part of the `HPC_Test_Suite` microbenchmark collection.
 ## Overview
 
 | Class | Purpose |
-|---|---|
-| `fetch_osu_benchmarks` | Downloads OSU tarball on login node (fixture) |
-| `build_osu_benchmarks` | Builds OSU binaries locally — cpu/cuda/rocm/openacc variants |
+|---|---|---|
+| `OsuBuildTest` | Builds OSU micro-benchmarks via Spack — cpu/cuda variants (fixture) |
 | `osu_benchmark` | Base class — shared benchmark logic |
 | `osu_run` | Run-only test — uses pre-installed OSU binaries from PATH |
-| `osu_build_run` | Build + run — fetches, builds, then runs benchmarks |
+| `osu_build_run` | Build + run — uses Spack fixture for compilation |
 
 ---
 
@@ -38,7 +37,7 @@ reframe -c hpctestlib/microbenchmarks/mpi/osu.py --list
 
 # Run osu_bw point-to-point bandwidth (build + run, CPU)
 reframe -c hpctestlib/microbenchmarks/mpi/osu.py \
-         -n 'osu_build_run.*benchmark_info=mpi.pt2pt.osu_bw.*build_type=cpu' \
+         -n 'osu_build_run.*benchmark_info=mpi.pt2pt.osu_bw.*build.build_type=cpu' \
          -S num_tasks=2 \
          -S valid_systems=paramrudra.cdacb:cpu \
          -S valid_prog_environs=foss \
@@ -46,7 +45,7 @@ reframe -c hpctestlib/microbenchmarks/mpi/osu.py \
 
 # Run osu_allreduce collective (build + run, CUDA buffers, 16 ranks)
 reframe -c hpctestlib/microbenchmarks/mpi/osu.py \
-         -n 'osu_build_run.*benchmark_info=mpi.collective.osu_allreduce.*build_type=cuda' \
+         -n 'osu_build_run.*benchmark_info=mpi.collective.osu_allreduce.*build.build_type=cuda' \
          -S device_buffers=cuda \
          -S num_tasks=16 \
          -S valid_systems=paramrudra.snbose:gpu \
@@ -55,7 +54,7 @@ reframe -c hpctestlib/microbenchmarks/mpi/osu.py \
 
 # Run all build_type=cpu benchmarks on cpu partition
 reframe -c hpctestlib/microbenchmarks/mpi/osu.py \
-         -n 'osu_build_run.*build_type=cpu' \
+         -n 'osu_build_run.*build.build_type=cpu' \
          -S num_tasks=2 \
          -S valid_systems=paramrudra.snbose:cpu \
          -S valid_prog_environs=foss \
@@ -84,12 +83,10 @@ reframe -c hpctestlib/microbenchmarks/mpi/osu.py \
 
 ### `build_type` — what to compile (`osu_build_run` only)
 
-| Value | Buffer type | Use case |
+| Value | Spack spec variant | Use case |
 |---|---|---|
-| `cpu` | Standard host memory | CPU-to-CPU MPI |
-| `cuda` | CUDA device memory | GPU-to-GPU MPI via CUDA-aware MPI |
-| `rocm` | ROCm device memory | AMD GPU MPI |
-| `openacc` | OpenACC device memory | OpenACC-offloaded MPI |
+| `cpu` | `~cuda ~rocm` | CPU-to-CPU MPI |
+| `cuda` | `+cuda cuda_arch=80` | GPU-to-GPU MPI via CUDA-aware MPI |
 
 ### `device_buffers` — buffer type at runtime
 
@@ -97,8 +94,6 @@ reframe -c hpctestlib/microbenchmarks/mpi/osu.py \
 |---|---|
 | `cpu` (default) | Standard host memory buffers |
 | `cuda` | CUDA device buffers — data stays in GPU HBM |
-| `openacc` | OpenACC device buffers |
-| `rocm` | ROCm device buffers |
 
 > **Note:** `device_buffers=cuda` requires `build_type=cuda` — the binary
 > must be compiled with CUDA support to accept `-d cuda` at runtime.
@@ -136,22 +131,22 @@ All test variables can be overridden without editing the file:
 The `-n` flag filters tests by name using regex. Test names follow the pattern:
 
 ```
-osu_build_run %benchmark_info=<bench> %build_type=<type>
+osu_build_run %benchmark_info=<bench> %build.build_type=<type>
 osu_run       %benchmark_info=<bench>
 ```
 
 ```bash
 # All build+run tests with cpu build type
--n 'osu_build_run.*build_type=cpu'
+-n 'osu_build_run.*build.build_type=cpu'
 
 # Specific benchmark + build type
--n 'osu_build_run.*benchmark_info=mpi.pt2pt.osu_bw.*build_type=cpu'
+-n 'osu_build_run.*benchmark_info=mpi.pt2pt.osu_bw.*build.build_type=cpu'
 
 # All collective benchmarks
 -n 'osu_build_run.*collective'
 
 # All CUDA build variants
--n 'osu_build_run.*build_type=cuda'
+-n 'osu_build_run.*build.build_type=cuda'
 
 # All run-only tests
 -n 'osu_run'
@@ -161,41 +156,32 @@ osu_run       %benchmark_info=<bench>
 
 ## Build Details
 
-`osu_build_run` uses two fixtures chained together:
+`osu_build_run` uses a single Spack build fixture:
 
 ```
-fetch_osu_benchmarks (login node, local=True)
-  curl -LJO http://mvapich.cse.ohio-state.edu/.../osu-micro-benchmarks-5.9.tar.gz
-        │
-        ▼
-build_osu_benchmarks (login node, local=True)
-  tar xzf osu-micro-benchmarks-5.9.tar.gz
-  ./configure --enable-<build_type>
-  make -C mpi -j8
+OsuBuildTest (login node, local=True)
+  build_system = 'Spack'
+  spack install osu-micro-benchmarks <variant>
         │
         ▼
 osu_build_run (compute node)
-  mpirun ./mpi/pt2pt/osu_bw -m 4194304 -x 10 -i 1000
+  spack -e <env> load --sh osu-micro-benchmarks <variant>
+  mpirun osu_bw -m 4194304 -x 10 -i 1000 -c
 ```
 
-**Configure flags per build type:**
+**Spack spec per build type:**
 
-| Build type | Configure flag | Extra requirements |
-|---|---|---|
-| cpu | `--enable-cpu` | None |
-| cuda | `--enable-cuda` | `CUDA_HOME` must be set |
-| rocm | `--enable-rocm` | ROCm installation |
-| openacc | `--enable-openacc` | OpenACC compiler |
+| Build type | Spack spec |
+|---|---|
+| `cpu` | `osu-micro-benchmarks ~cuda ~rocm` |
+| `cuda` | `osu-micro-benchmarks +cuda cuda_arch=80` |
 
-**CUDA build notes:**
-The build script sets `CUDA_HOME` automatically from spack:
-```bash
-export CUDA_HOME=$(spack location -i cuda/7zllz2)
+**Spack environment loading:**
+The Spack build fixture installs into an environment at `rfm_spack_env/` inside its stagedir. The run test loads it via:
+```python
+f'eval `spack -e {spack_env} load --sh {spec}`'
 ```
-Ensure `cuda/7zllz2` matches the hash of your installed CUDA. Check with:
-```bash
-spack find --paths cuda
-```
+After loading, the OSU binaries are in PATH — no manual path construction needed.
 
 ---
 
@@ -267,22 +253,18 @@ compile OSU binaries. For HPC-X OSU binaries, use HPC-X mpirun.
 
 ### `pattern '^8.*Pass' not found`
 The sanity check looks for `^<message_size>.*Pass` but OSU never prints
-"Pass". This is a known bug in the base class — ignored in `osu_build_run`
-because the binary path override ensures the correct binary runs.
-If running `osu_run`, the binary must be in PATH.
+"Pass". This is a known false negative — the binary runs correctly but
+the sanity regex matches stdout. Performance metrics are still extracted.
 
 ### `osu_bw: command not found`
 `osu_run` requires OSU binaries in PATH. Either:
-1. Use `osu_build_run` which sets the full binary path automatically, or
+1. Use `osu_build_run` which loads the binary via Spack, or
 2. Add the OSU bin directory to PATH in `prerun_cmds`
 
-### `--enable-cuda: configure error`
-`CUDA_HOME` is not set or the spack hash `cuda/7zllz2` doesn't exist.
-Check:
-```bash
-spack find --paths cuda
-# Update the hash in build_osu_benchmarks.prepare_build()
-```
+### `spack install osu-micro-benchmarks fails`
+Check Spack configuration and ensure the MPI provider is compatible.
+The build fixture compiles on the login node — verify login node has
+internet access and sufficient resources.
 
 ### Collective test hangs
 Check that all N ranks started and that your partition allows the
@@ -299,13 +281,12 @@ requested number of tasks. Try reducing `num_tasks`:
 hpctestlib/microbenchmarks/mpi/
 └── osu.py                      # All classes in one file
 
-    fetch_osu_benchmarks        — downloads tarball (fixture, session scope)
-    build_osu_benchmarks        — compiles OSU (fixture, environment scope)
-      parameters: build_type = [cpu, cuda, rocm, openacc]
+    OsuBuildTest                — compiles OSU via Spack (fixture, environment scope)
+      parameters: build_type = [cpu, cuda]
     osu_benchmark               — base class (not a test)
       parameters: benchmark_info = [osu_latency, osu_bw, osu_allreduce, osu_alltoall]
     osu_run                     — run-only (needs OSU in PATH)
-    osu_build_run               — build + run (self-contained)
+    osu_build_run               — build + run via Spack fixture
 ```
 
 ---

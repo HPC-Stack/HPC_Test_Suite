@@ -9,4 +9,4 @@ systems: ['*']
 time_limit: 60m
 name_filter: GromacsBenchmark.*nb_impl=cpu
 overrides:
-  num_tasks_per_node: 48
+  num_tasks: 16

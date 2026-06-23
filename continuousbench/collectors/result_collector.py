@@ -25,6 +25,22 @@ class ResultCollector:
         except (json.JSONDecodeError, FileNotFoundError):
             return None
 
+    @staticmethod
+    def _normalize_perfvalues(raw):
+        if not isinstance(raw, dict):
+            return {}
+        out = {}
+        for key, val in raw.items():
+            if isinstance(val, list) and len(val) >= 1:
+                name = key.split(":", 2)[-1] if ":" in key else key
+                out[name] = {
+                    "value": val[0],
+                    "ref": val[1] if len(val) > 1 else 0,
+                    "unit": val[4] if len(val) > 4 else "?",
+                    "status": val[5] if len(val) > 5 else "?",
+                }
+        return out
+
     def extract_testcases(self, report_data):
         testcases = []
         for run in report_data.get("runs", []):
@@ -37,21 +53,29 @@ class ResultCollector:
                     "environ": tc.get("environ"),
                     "time_run": tc.get("time_run"),
                     "time_total": tc.get("time_total"),
-                    "perfvalues": tc.get("perfvalues", {}),
+                    "perfvalues": self._normalize_perfvalues(tc.get("perfvalues", {})),
                     "fail_reason": tc.get("fail_reason"),
                     "outputdir": tc.get("outputdir"),
                     "tags": tc.get("tags", []),
                     "num_tasks": tc.get("num_tasks"),
+                    "num_cpus_per_task": tc.get("num_cpus_per_task"),
+                    "num_gpus_per_node": tc.get("num_gpus_per_node"),
+                    "num_tasks_per_node": tc.get("num_tasks_per_node"),
+                    "job_nodelist": tc.get("job_nodelist", []),
+                    "jobid": tc.get("jobid"),
+                    "scheduler": tc.get("scheduler"),
+                    "stagedir": tc.get("stagedir"),
                 })
         return testcases
 
-    def find_env_sidecar(self, outputdir):
-        if not outputdir or not os.path.isdir(outputdir):
-            return None
-        for f in os.listdir(outputdir):
-            if f.startswith("env_snapshot_") and f.endswith(".json"):
-                with open(os.path.join(outputdir, f)) as fh:
-                    return json.load(fh)
+    def find_env_sidecar(self, outputdir, stagedir=None):
+        for d in [outputdir, stagedir]:
+            if not d or not os.path.isdir(d):
+                continue
+            for f in os.listdir(d):
+                if f.startswith("env_snapshot_") and f.endswith(".json"):
+                    with open(os.path.join(d, f)) as fh:
+                        return json.load(fh)
         return None
 
     def summary_stats(self, testcases):
