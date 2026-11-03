@@ -39,7 +39,7 @@ _CONFIG_FILES+=":$SCRIPT_DIR/config/environments/settings.py"
 while IFS= read -r _f; do
     _CONFIG_FILES+=":$_f"
 done < <(
-    find "$SCRIPT_DIR/config/systems" "$SCRIPT_DIR/config/pseudo-cluster" \
+    find "$SCRIPT_DIR/config/systems" \
         -type f -name 'settings.py' 2>/dev/null | sort
 )
 
@@ -49,6 +49,7 @@ export RFM_CONFIG_FILES="$_CONFIG_FILES"
 export RFM_CHECK_SEARCH_PATH="$SCRIPT_DIR/hpctestlib"
 export RFM_CHECK_SEARCH_RECURSIVE=yes
 export RFM_GENERATE_FILE_REPORTS=true
+export RFM_ENABLE_RESULTS_STORAGE=y
 
 echo "HPC_Test_Suite environment configured."
 echo "ReFrame config files: $(echo "$RFM_CONFIG_FILES" | tr ':' '\n' | wc -l)"

@@ -38,10 +38,10 @@ ReFrame environment variables (`RFM_CONFIG_FILES`, `RFM_CHECK_SEARCH_PATH`, etc.
 reframe -c . -l
 
 # List by tag (40 tags across the suite)
-reframe --list-tags -c .
-reframe -c . -t smoke -l
-reframe -c . -t gpu -l
-
+reframe --system=paramrudra.cdacb -S valid_systems=paramrudra.cdacb:debug  -S valid_prog_environs=gnu -S num_tasks=1 -S num_tasks_per_node=1  --list-tags -c .
+reframe --system=paramrudra.cdacb -S valid_systems=paramrudra.cdacb:debug  -S valid_prog_environs=gnu -S num_tasks=1 -S num_tasks_per_node=1  -c . -t smoke -l
+reframe --system=paramrudra.cdacb -S valid_systems=paramrudra.cdacb:debug  -S valid_prog_environs=gnu -S num_tasks=1 -S num_tasks_per_node=1 -c . -t gpu -l
+reframe --system=paramrudra.cdacb -n HelloTest -S valid_systems=paramrudra.cdacb:debug  -S valid_prog_environs=gnu -S num_tasks=1 -S num_tasks_per_node=1 -l
 # Run smoke tests
 reframe -c . -t smoke -r
 

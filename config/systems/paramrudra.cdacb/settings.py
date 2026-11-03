@@ -30,12 +30,12 @@ site_configuration = {
                     },
                 },
                 {
-                    'name': 'cpu',
+                    'name': 'debug',
                     'descr': 'CPU compute nodes',
                     'extras': {'lfs_available': False},
                     'scheduler': 'slurm',
                     'launcher': 'local',
-                    'access': ['--partition=cpu'],
+                    'access': ['--partition=debug'],
                     'environs': ['gnu', 'foss', 'intel'],
                     'max_jobs': 100,
                     'devices': [
@@ -43,7 +43,7 @@ site_configuration = {
                             'type': 'nic',
                             'arch': 'ethernet',
                             'model': 'Intel Ethernet Connection X722',
-                            'num_devices': 4
+                            'num_devices': 2
                         },
                         {
                             'type': 'memory',
@@ -71,12 +71,12 @@ site_configuration = {
                     ],
                 },
                 {
-                    'name': 'hm',
+                    'name': 'hm-small',
                     'descr': 'High-memory nodes',
                     'extras': {'lfs_available': False},
                     'scheduler': 'slurm',
                     'launcher': 'local',
-                    'access': ['--partition=hm'],
+                    'access': ['--partition=hm-small'],
                     'environs': ['gnu', 'intel'],
                     'max_jobs': 100,
                     'devices': [
@@ -112,62 +112,13 @@ site_configuration = {
                     ],
                 },
                 {
-                    'name': 'gpu',
+                    'name': 'gpu-debug',
                     'descr': 'GPU nodes — NVIDIA',
                     'extras': {'lfs_available': True},
                     'modules': ['cuda/jlytfxg'],
                     'scheduler': 'slurm',
                     'launcher': 'local',
-                    'access': ['--partition=gpu', '--gres=gpu:2', '--time=10:00:00'],
-                    'environs': ['gnu', 'foss', 'nvhpc'],
-                    'max_jobs': 100,
-                    'features': ['gpu', 'cuda'],
-                    'devices': [
-                        {
-                            'type': 'gpu',
-                            'arch': 'c80',
-                            'model': 'Nvidia A100',
-                            'num_devices': 2
-                        },
-                        {
-                            'type': 'nic',
-                            'arch': 'ethernet',
-                            'model': 'Intel Ethernet Connection X722',
-                            'num_devices': 4
-                        },
-                        {
-                            'type': 'memory',
-                            'arch': 'ddr5',
-                            'model': 'DDR5-4800',
-                            'num_devices': 4
-                        },
-                        {
-                            'type': 'infiniband',
-                            'arch': 'hdr',
-                            'model': 'HDR200',
-                            'num_devices': 1
-                        },
-                    ],
-                    'processor': {
-                        'num_cpus': 48,
-                        'num_sockets': 2,
-                        'num_cpus_per_socket': 24,
-                    },
-                    'resources': [
-                        {
-                            'name': 'memory',
-                            'options': ['--mem={size}'],
-                        }
-                    ],
-                },
-                {
-                    'name': 'gpuhm',
-                    'descr': 'GPU nodes — NVIDIA',
-                    'extras': {'lfs_available': True},
-                    'modules': ['cuda@12.5.1/bmdsau7'],
-                    'scheduler': 'slurm',
-                    'launcher': 'local',
-                    'access': ['--partition=gpuhm', '--gres=gpu:2', '--time=10:00:00'],
+                    'access': ['--partition=gpu-debug', '--gres=gpu:2', '--time=10:00:00'],
                     'environs': ['gnu', 'foss', 'nvhpc'],
                     'max_jobs': 100,
                     'features': ['gpu', 'cuda'],
