@@ -22,6 +22,7 @@ class OsuBuildTest(rfm.CompileOnlyRegressionTest):
     valid_prog_environs = ['*']
     build_system = 'Spack'
     local = True
+    version = "7.5.3"
     osu_file_name = f'osu-micro-benchmarks-{version}.tar.gz'
     executable = f'curl -LJO http://mvapich.cse.ohio-state.edu/download/mvapich/{osu_file_name}'  # noqa: E501
 

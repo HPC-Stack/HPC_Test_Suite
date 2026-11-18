@@ -48,6 +48,7 @@ site_configuration = {
             'handlers_perflog': [
                 {
                     'type': 'filelog',
+                    'basedir': '/scratch/$USER/reframe/perflogs',
                     'prefix': '%(check_system)s/%(check_partition)s',
                     'level': 'info',
                     'format': (
