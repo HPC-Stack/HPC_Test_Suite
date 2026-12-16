@@ -1,0 +1,48 @@
+
+# Spack environment for STREAM (Intel Cascade Lake), used by ReFrame.
+# No specs here: ReFrame adds one spec per compiler parameter via `spack add`.
+# Per-compiler flags attach automatically through the `when:` rules below.
+#
+# Location: ReFrame/src/stream_env/spack.yaml
+
+spack:
+  specs: []
+
+  view: false
+
+  concretizer:
+    unify: true
+    reuse: true           # reuse installed deps/compilers; stream itself is still built with these flags
+
+  packages:
+    all:
+      require:
+        - "target=cascadelake"
+
+    stream:
+      require:
+        # ---- GCC ----
+        - spec: >-
+            cflags="-O3 -march=cascadelake -mtune=cascadelake -mprefer-vector-width=512
+            -ffast-math -funroll-loops -mcmodel=medium"
+            fflags="-O3 -march=cascadelake -mtune=cascadelake -mprefer-vector-width=512
+            -ffast-math -mcmodel=medium"
+          when: "%gcc"
+        # ---- Intel oneAPI (icx / ifx); Spack >= 1.0 package name ----
+        - spec: >-
+            cflags="-O3 -xCASCADELAKE -qopt-zmm-usage=high -qopt-streaming-stores=always
+            -ffast-math -mcmodel=medium"
+            fflags="-O3 -xCASCADELAKE -qopt-zmm-usage=high -qopt-streaming-stores=always
+            -ffast-math -mcmodel=medium"
+          when: "%intel-oneapi-compilers"
+        # ---- NVIDIA HPC SDK (nvc / nvfortran), any version ----
+        # -tp=skylake = AVX-512 codegen (safe for Cascade Lake); -Mnontemporal = streaming stores
+        - spec: >-
+            cflags="-O3 -fast -tp=skylake -Mnontemporal -mcmodel=medium"
+            fflags="-O3 -fast -tp=skylake -Mnontemporal -mcmodel=medium"
+          when: "%nvhpc"
+
+  config:
+    build_stage:
+      - $tempdir/$user/spack-stage
+    build_jobs: 16

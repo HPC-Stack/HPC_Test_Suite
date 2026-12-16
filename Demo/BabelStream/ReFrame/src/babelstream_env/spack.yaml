@@ -1,0 +1,40 @@
+spack:
+  specs: []
+
+  view: false
+
+  concretizer:
+    unify: true
+    reuse: true
+
+  packages:
+    all:
+      require:
+        - "target=cascadelake"
+    
+    cuda:
+      require:
+        - "@12.4.1"
+
+    babelstream:
+      require:
+        # ---- GCC ----
+        - spec: >-
+            cxxflags="-O3 -march=cascadelake -mtune=cascadelake -mprefer-vector-width=512
+            -ffast-math -funroll-loops"
+          when: "%gcc"
+        # ---- Intel oneAPI (icpx); Spack >= 1.0 package name ----
+        - spec: >-
+            cxxflags="-O3 -xCASCADELAKE -qopt-zmm-usage=high -qopt-streaming-stores=always
+            -ffast-math"
+          when: "%intel-oneapi-compilers"
+        # ---- NVIDIA HPC SDK (nvc++), any version ----
+        - spec: >-
+            cxxflags="-O3 -fast -tp=skylake -Mnontemporal"
+          when: "%nvhpc"
+
+  config:
+    build_stage:
+      - $tempdir/$user/spack-stage
+    build_jobs: 16
+
